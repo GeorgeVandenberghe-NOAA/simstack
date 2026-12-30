@@ -428,6 +428,11 @@ c allocate sum arrays
                 rtime=0
              call mpi_comm_rank(mpi_comm_world,nrank,ier)
              call mpi_comm_size(mpi_comm_world,ntasks,ier)
+              if(rtasks*rtasks*8*knodes/1048576112 .gt. 230 ) then
+               print *,' ALLTOALL BUFS TOO LARGE.. EXITING'
+               call system (' sleep 20 ')
+               return
+              endif
         if(nrank .eq. 0) 
      1 print *,rtasks*rtasks*8*knodes/1048576112,
      1 ' ALLTOALL STATBUF GB EACH NODE'
