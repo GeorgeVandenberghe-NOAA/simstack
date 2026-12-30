@@ -70,9 +70,9 @@ c  to divide this into two arrays of four byte words.
               idomain=10485760/8
 c  initialize the mapping of task number to remote node name.
               call mhosts(ktasks,knodes)
+                 print *,' THERE ARE ',knodes, ' NODES'
                 ratio_nodes=knodes/(ktasks+0.00)
               imem_check_size=2048576000*ratio_nodes
-cgwv              imem_check_size=16384000111*ratio_nodes
 c  check MEMORY INITIALIZE  RATE
              ta=wrtc()
              call memgrab(imem_check_size)
@@ -364,11 +364,10 @@ c CHECK SWITCH INTERFACE BANDWIDTHS
              rlen=len
              allocate(buf(len*ntasks),buf2(len*ntasks) )
       if(nrank .eq. 0) print 187,
-     1'  SIZE OF BUF and bufsa in MB ',rlen*ntasks*16/1048576., 
-     1 rlen*ntasks*(ntasks/knodes)*16/1048576.,ntasks,knodes,
-     1(1.0*ntasks/knodes)
- 187  format(a,x,2f10.1,5i10)
-c     1  (rlen*16*ntasks*ntasks*1.0)/1048576.
+     1'  SIZE OF BUF and bufsa in MB ',rlen*ntasks*8/1048576., 
+     1 rlen*ntasks*(ntasks/knodes)*8/1048576.,
+     1 ntasks,knodes 
+ 187  format(a,x,2f10.1,6i14)
               do k=1,len*ntasks
              buf(k)=k
               end do
@@ -422,12 +421,16 @@ c allocate sum arrays
                else
                allocate (rrates_all(0:ntasks-1,0:ntasks-1))
                allocate (rratesb_all(0:ntasks-1,0:ntasks-1))
+               rtasks=ntasks
                rrates_all=0
                rratesb_all=0
                endif
                 rtime=0
              call mpi_comm_rank(mpi_comm_world,nrank,ier)
              call mpi_comm_size(mpi_comm_world,ntasks,ier)
+        if(nrank .eq. 0) 
+     1 print *,rtasks*rtasks*8*knodes/1048576112,
+     1 ' ALLTOALL STATBUF GB EACH NODE'
              if (mod(ntasks,2) .ne. 0)  then
              print *,' TASK COUNT OF ',ntasks,'  NOT EVEN,  STOPPING'
                 call mpi_finalize(ier)
@@ -483,7 +486,7 @@ c  even tasks. receive first
                 endif       !  end odd even branch.
                   brate=len*4/(tb-ta)
                   rate_mbytes=brate/1048576
-                  if(rate_mbytes .lt. 10.) then
+                  if(rate_mbytes .lt. 1.) then
       print 198, rate_mbytes,nfrom,mype() ,what_are_you(nfrom),
      1 what_are_you(mype()),niter
  198    format(' SLOW TRANSFER OF ',f10.2,' MB/sec BETWEEN ',i5,' and '
@@ -578,6 +581,7 @@ c   point to point implementation above.
                real_time=t2-t1
                arate=(len*8*ntasks/1048576.)/(t2-t1)
                tasks_per_node=(ntasks/(knodes+0.0))
+               print  *,'   KNODES 2 check ',knodes,tasks_per_node
        if(nrank .eq. 0) then
        print 1099,
      1 arate,arate*tasks_per_node,arate*ntasks*0.5,real_time,gwvtime
@@ -613,14 +617,22 @@ c   point to point implementation above.
          if(nrank .eq. 0) write(9000) cnames_tasks
         nnodes=0
         do k=0,ntasks-1
+        
         cnames=cnames_tasks(k)
+        if(nrank .eq. 0) print *,' ---------- NEXT ITER ',k,nnodes
+        if(nrank .eq. 0) print 167, '>',cnames,'< ',k
+        if(nrank .eq. 0) print 167, '>>',trim(cnames),'<< ',k
+ 167    format(3a,i10)
         do l=0,ntasks-1
         if(cnames .eq. cna2(l))then
-c           print *,cnames, ' CNAME TEST',l
+        if(nrank .eq. 0)   print 177,cnames, ' CNAME TEST',l,k
+ 177    format(a,a,i10,i10) 
          go to 19
         endif
         if(cna2(l)(1:24) .eq.  'xxxxxxxxxxxxxxxxxxxxxxxx') then
-          print *,nnodes,l,cnames,' CNAME TEST'
+         if(nrank .eq. 0) print 198,nnodes,l,k,
+     1 '>', cnames,'< CNAME TEST>',cna2(nnodes)(1:48),'<'
+ 198   format(3i5,a,a,a,a,a,a,a,a)
         cna2(nnodes)=cnames
         nnodes=nnodes+1
         go to 19
@@ -630,6 +642,7 @@ c           print *,cnames, ' CNAME TEST',l
         end do
         ktasks=ntasks
         knodes=nnodes
+          print *,' NNODES IS ',knodes
         kknodes=nnodes
         kktasks=ntasks
                n2task=0
@@ -643,6 +656,7 @@ c           print *,cnames, ' CNAME TEST',l
          end do
  29      continue
          end do
+          print *,' KKNODES IS ',kknodes
         return
         end
         function what_are_you(itask)
@@ -755,5 +769,5 @@ c           if(mype() .eq. 3) call system (' sleep 1 ')
              return
                end
 EOF
-mpiifort     -mkl  -traceback -g   tmp.f -o ../bin/s3.x  
+ftn     -mkl  -traceback -g   tmp.f -o ../bin/s3.x  
 #mpif  tmp.f -L /usrx/local/mpi_trace/lib -qsmp=noauto  -lmpitrace_smp -o ../bin/sbind.x
