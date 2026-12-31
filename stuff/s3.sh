@@ -67,7 +67,7 @@ c  to divide this into two arrays of four byte words.
               thresh_mult=1.1
               idomain=131072000/8
               idomain=131072000/8
-              idomain=10485760/8
+              idomain=1048576000/8
 c  initialize the mapping of task number to remote node name.
               call mhosts(ktasks,knodes)
                  print *,' THERE ARE ',knodes, ' NODES'
@@ -491,12 +491,15 @@ c  even tasks. receive first
                 endif       !  end odd even branch.
                   brate=len*4/(tb-ta)
                   rate_mbytes=brate/1048576
-                  if(rate_mbytes .lt. 1.) then
+                  if(rate_mbytes .lt. 1.0) then
       print 198, rate_mbytes,nfrom,mype() ,what_are_you(nfrom),
-     1 what_are_you(mype()),niter
- 198    format(' SLOW TRANSFER OF ',f10.2,' MB/sec BETWEEN ',i5,' and '
-     1 ,i5,2x 
-     1 ,2a24,' ITERATION ',i10)
+     1 what_are_you(mype()),niter,rate_mbytes
+ 198    format(f10.5,' SLOW TRANSF OF ',f10.2,' MB/sec BETWEEN '
+     1 ,i5,' and '
+     1 ,i5,2x
+     1 ,2a24,' ITERATION ',i10,f10.5)
+            else
+               nfastt=nfastt+1
        endif
                  rrate(nfrom)=rate_mbytes
                  rrateb(nfrom)=rate_mbytes
@@ -554,6 +557,7 @@ c     1 ,exchange_barrier_time,etime
               end do
               if(mype() .eq. 1) print 877,ebsum,ttsum,ebsum/ttsum
  877  format(' ITERATION BARRIER AND TRANSFER TIMES ',2f10.3,f10.3)
+              if(mype() .eq. 1) print *,nfastt,' FAST COUNT'
 c***************************************************************************
 c  end of  all exchanges.  all2all operation complete.  below 
 c  is  stats collection
@@ -586,7 +590,6 @@ c   point to point implementation above.
                real_time=t2-t1
                arate=(len*8*ntasks/1048576.)/(t2-t1)
                tasks_per_node=(ntasks/(knodes+0.0))
-               print  *,'   KNODES 2 check ',knodes,tasks_per_node
        if(nrank .eq. 0) then
        print 1099,
      1 arate,arate*tasks_per_node,arate*ntasks*0.5,real_time,gwvtime
@@ -647,7 +650,6 @@ c   point to point implementation above.
         end do
         ktasks=ntasks
         knodes=nnodes
-          print *,' NNODES IS ',knodes
         kknodes=nnodes
         kktasks=ntasks
                n2task=0
@@ -661,7 +663,6 @@ c   point to point implementation above.
          end do
  29      continue
          end do
-          print *,' KKNODES IS ',kknodes
         return
         end
         function what_are_you(itask)
@@ -774,5 +775,5 @@ c           if(mype() .eq. 3) call system (' sleep 1 ')
              return
                end
 EOF
-ftn     -mkl  -traceback -g   tmp.f -o ../bin/s3.x  
+mpiifort     -mkl  -traceback -g   tmp.f -o ../bin/s3.x  
 #mpif  tmp.f -L /usrx/local/mpi_trace/lib -qsmp=noauto  -lmpitrace_smp -o ../bin/sbind.x
